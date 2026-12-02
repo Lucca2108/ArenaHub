@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { ArrowRight, Eye, EyeOff, Lock, Mail, Swords, Trophy, User, Users, Zap } from 'lucide-react'
@@ -53,7 +54,7 @@ export default function LoginPage() {
 
   // Se já está logado, não precisa ver o login: vai direto para o painel
   useEffect(() => {
-    if (user) router.replace('/admin')
+    if (user) router.replace(user.role === 'organizador' ? '/admin' : '/atleta')
   }, [user, router])
 
   function trocarModo(novoModo: string) {
@@ -83,6 +84,11 @@ export default function LoginPage() {
       let usuario: Usuario
       if (modo === 'login') usuario = await login(dados)
       else usuario = await register(dados)
+
+      if (usuario.role !== 'organizador') {
+        router.replace('/atleta')
+        return
+      }
 
       toast.success(`GG, ${usuario.nome.split(' ')[0]}!`, 'Bem-vindo ao painel do organizador.')
       router.push('/admin')
@@ -154,15 +160,12 @@ export default function LoginPage() {
         <motion.div className="login-card neon-ring" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <div className="login-card__head">
             <span className="eyebrow">Acesso restrito</span>
-            <h2>{modo === 'login' ? 'Entrar no painel' : 'Criar conta de organizador'}</h2>
+            <h2>Entrar no painel</h2>
           </div>
 
           <Tabs
             className="login-card__tabs"
-            items={[
-              { id: 'login', label: 'Entrar' },
-              { id: 'cadastro', label: 'Criar conta' },
-            ]}
+            items={[{ id: 'login', label: 'Entrar' }]}
             value={modo}
             onChange={trocarModo}
           />
@@ -199,6 +202,8 @@ export default function LoginPage() {
               {!carregando && <ArrowRight size={18} />}
             </Button>
           </form>
+
+          <p style={{ textAlign: 'center', marginTop: 20 }}><Link href="/login">É atleta? Criar conta ou entrar</Link></p>
 
           {IS_MOCK && modo === 'login' && (
             <div className="demo-hint">

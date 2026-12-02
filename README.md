@@ -46,6 +46,16 @@ O banco de produção é PostgreSQL (recomendado: Neon). Para configurar:
 
 O endpoint `GET /health/db` testa a conexão. O frontend deve ser iniciado com `NEXT_PUBLIC_DATA_MODE=api`; sem essa variável ele continua usando dados demo no navegador.
 
+## Área do atleta
+
+O módulo de atleta usa as contas existentes com `role="jogador"`. O cadastro público em `POST /users` sempre cria atletas e ignora qualquer `role` enviado no corpo. Organizadores existentes continuam entrando pelo mesmo endpoint de login; todas as operações administrativas seguem exigindo o papel de organizador no backend.
+
+Para habilitar o módulo localmente, configure `SECRET_KEY` e `DATABASE_URL` em `Backend/.env`, aplique as migrações com `alembic upgrade head` dentro da pasta `Backend` e rode o FastAPI. No `Frontend/.env.local`, use `NEXT_PUBLIC_DATA_MODE=api` e, se necessário, `API_URL=http://localhost:8000`.
+
+As novas tabelas guardam integrantes, convites e notificações. Inscrições existentes em `tournament_teams` são preservadas e classificadas como aprovadas. O campo JSON `teams.jogadores` fica intacto como elenco legado; nomes sem uma conta associável não viram contas fictícias. Apenas o capitão já relacionado por `teams.capitao_id` é migrado para `team_members`.
+
+Rotas principais do atleta: `/login`, `/atleta`, `/atleta/equipes`, `/atleta/campeonatos`, `/atleta/partidas`, `/atleta/notificacoes` e `/atleta/perfil`. A página pública de campeonato continua disponível em `/campeonatos/{id}`. Para conferir o frontend, rode `npm run build` em `Frontend`. As verificações de migração e API exigem Python com as dependências de `Backend/requirements.txt` instalado.
+
 ---
 
 ## 📌 3. Requisitos Atendidos

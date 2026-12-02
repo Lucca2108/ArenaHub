@@ -6,22 +6,27 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Background } from '@/components/layout/Background';
 import { BrandMark } from '@/components/layout/BrandMark';
+import { useAuth } from '@/context/AuthContext';
+import { mensagemDoErro } from '@/services/errors';
 
 export default function UserLoginPage() {
   const router = useRouter();
+  const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [nome, setNome] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simula a autenticação gravando no localStorage do navegador
-    localStorage.setItem('arena_user_logged', 'true');
-    localStorage.setItem('arena_user_name', nome || email.split('@')[0] || 'Jogador');
-    
-    // Redireciona o utilizador para o Hub do Jogador após logar
-    router.push('/hub');
+    setErro(''); setCarregando(true);
+    try {
+      const user = isLogin ? await login({ email, senha }) : await register({ nome, nickname, email, senha });
+      router.push(user.role === 'organizador' ? '/admin' : '/atleta');
+    } catch (error) { setErro(mensagemDoErro(error)); setCarregando(false); }
   };
 
   return (
@@ -161,6 +166,10 @@ export default function UserLoginPage() {
                   />
                 </div>
               )}
+              {!isLogin && <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Nickname</label>
+                <input required minLength={2} maxLength={32} value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="Seu nick nos jogos" style={{ width: '100%', backgroundColor: '#0b0e14', border: '1px solid #1e293b', borderRadius: '10px', padding: '12px 14px', fontSize: '14px', color: '#fff' }} />
+              </div>}
 
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -168,6 +177,7 @@ export default function UserLoginPage() {
                 </label>
                 <input
                   type="email"
+                  required
                   placeholder="seu@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -191,6 +201,8 @@ export default function UserLoginPage() {
                 </label>
                 <input
                   type="password"
+                  required
+                  minLength={isLogin ? undefined : 8}
                   placeholder="••••••••"
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
@@ -208,8 +220,11 @@ export default function UserLoginPage() {
                 />
               </div>
 
+              {erro && <p role="alert" style={{ color: '#fb7185', fontSize: '13px' }}>{erro}</p>}
+
               <button
                 type="submit"
+                disabled={carregando}
                 style={{
                   marginTop: '10px',
                   width: '100%',
@@ -225,7 +240,7 @@ export default function UserLoginPage() {
                   transition: 'background-color 0.2s'
                 }}
               >
-                {isLogin ? 'Entrar na Arena' : 'Concluir Registo'}
+                {carregando ? 'Aguarde...' : isLogin ? 'Entrar na Arena' : 'Concluir Registo'}
               </button>
             </form>
           </motion.div>

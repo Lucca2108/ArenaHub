@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Award, CalendarDays, GitBranch, ListOrdered, Pencil, Plus, Shuffle, Swords, Trash2, UserMinus, UserPlus, Users } from 'lucide-react'
-import type { Match, Team, Tournament, TournamentInput } from '@/types'
+import type { Match, Registration, Team, Tournament, TournamentInput } from '@/types'
 import { api } from '@/services/api'
 import { mensagemDoErro } from '@/services/errors'
 import { useToast } from '@/context/ToastContext'
@@ -34,6 +34,7 @@ interface Dados {
   tournament: Tournament
   teams: Team[]
   matches: Match[]
+  registrations: Registration[]
 }
 
 // Página /admin/campeonatos/[id]  (ex.: /admin/campeonatos/3)
@@ -58,8 +59,8 @@ export default function CampeonatoDetalhePage() {
 
   async function carregar() {
     try {
-      const [tournament, teams, matches] = await Promise.all([api.tournaments.get(id), api.teams.list(), api.matches.list(id)])
-      setDados({ tournament, teams, matches })
+      const [tournament, teams, matches, registrations] = await Promise.all([api.tournaments.get(id), api.teams.list(), api.matches.list(id), api.tournaments.registrations(id)])
+      setDados({ tournament, teams, matches, registrations })
       setErro(null)
     } catch (e) {
       setErro(mensagemDoErro(e))
@@ -91,7 +92,7 @@ export default function CampeonatoDetalhePage() {
   }
 
   // ---------- Informações calculadas a partir dos dados ----------
-  const { tournament, teams, matches } = dados
+  const { tournament, teams, matches, registrations } = dados
   const teamsById = teamsPorId(teams)
   const game = getGame(tournament.jogo)
   const temPartidas = matches.length > 0
@@ -288,6 +289,14 @@ export default function CampeonatoDetalhePage() {
       {/* ABA EQUIPES: inscritas + vagas abertas */}
       {abaAtual === 'equipes' && (
         <div className="slots">
+          {registrations.filter((r) => r.status === 'pending').map((registration) => {
+            const team = teamsById[registration.team_id]
+            return <div className="slot" key={`pending-${registration.team_id}`}>
+              <div className="slot__info"><strong>{team?.nome || `Equipe ${registration.team_id}`}</strong><span>Solicitação de inscrição pendente</span></div>
+              <Button size="sm" onClick={async () => { try { await api.tournaments.decideRegistration(tournament.id, registration.team_id, 'approved'); toast.success('Inscrição aprovada'); await carregar() } catch (e) { toast.error('Não foi possível aprovar', mensagemDoErro(e)) } }}>Aprovar</Button>
+              <Button size="sm" variant="ghost" onClick={async () => { const motivo = window.prompt('Motivo da recusa:'); if (!motivo) return; try { await api.tournaments.decideRegistration(tournament.id, registration.team_id, 'rejected', motivo); toast.success('Inscrição recusada'); await carregar() } catch (e) { toast.error('Não foi possível recusar', mensagemDoErro(e)) } }}>Recusar</Button>
+            </div>
+          })}
           {inscritas.map((team, indice) => (
             <motion.div
               key={team.id}

@@ -30,10 +30,12 @@ DateTimeOut = Annotated[Optional[datetime], PlainSerializer(_to_iso_utc, return_
 
 # ---------- User ----------
 class UserCreate(BaseModel):
-    nome: str
+    nome: str = Field(min_length=2, max_length=100)
+    nickname: Optional[str] = Field(default=None, min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
     email: EmailStr
-    senha: str
-    role: Optional[str] = "jogador"
+    senha: str = Field(min_length=8, max_length=128)
+    # `role` can remain in older client payloads but is never trusted for public signup.
+    role: Optional[str] = None
 
 
 class UserResponse(BaseModel):
@@ -43,6 +45,8 @@ class UserResponse(BaseModel):
     nome: str
     email: EmailStr
     role: str
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
@@ -65,6 +69,8 @@ class TeamCreate(BaseModel):
     jogadores: list[str] = Field(default_factory=list)
     # O frontend envia capitao_id, mas o dono real vem do JWT (o valor enviado é ignorado).
     capitao_id: Optional[int] = None
+    descricao: Optional[str] = Field(default=None, max_length=1000)
+    logo_url: Optional[str] = None
 
 
 class TeamUpdate(BaseModel):
@@ -73,6 +79,8 @@ class TeamUpdate(BaseModel):
     cor: Optional[str] = None
     capitao: Optional[str] = None
     jogadores: Optional[list[str]] = None
+    descricao: Optional[str] = Field(default=None, max_length=1000)
+    logo_url: Optional[str] = None
 
 
 class TeamResponse(BaseModel):
@@ -188,3 +196,88 @@ class MatchResult(BaseModel):
     score_a: int = Field(ge=0)
     score_b: int = Field(ge=0)
     finalizar: bool = False  # False = placar parcial | True = encerra a partida
+
+
+class UserProfileUpdate(BaseModel):
+    nome: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    nickname: Optional[str] = Field(default=None, min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
+    avatar_url: Optional[str] = Field(default=None, max_length=500)
+
+
+class TeamMemberResponse(BaseModel):
+    id: int
+    user_id: int
+    nome: str
+    nickname: Optional[str] = None
+    role: str
+    position: str
+    status: str
+    joined_at: DateTimeOut = None
+
+
+class TeamDetailResponse(BaseModel):
+    id: int
+    nome: str
+    tag: str
+    cor: str
+    descricao: Optional[str] = None
+    logo_url: Optional[str] = None
+    capitao_id: Optional[int] = None
+    members: list[TeamMemberResponse]
+
+
+class InviteCreate(BaseModel):
+    invited_user_id: int
+
+
+class InviteUpdate(BaseModel):
+    status: Literal["accepted", "rejected", "cancelled"]
+
+
+class MemberPositionUpdate(BaseModel):
+    position: Literal["starter", "reserve"]
+
+
+class CaptainTransfer(BaseModel):
+    user_id: int = Field(gt=0)
+
+
+class RegistrationCreate(BaseModel):
+    team_id: int = Field(gt=0)
+
+
+class InviteResponse(BaseModel):
+    id: int
+    team_id: int
+    team_name: str
+    invited_user_id: int
+    invited_by: int
+    status: str
+    created_at: DateTimeOut = None
+    responded_at: DateTimeOut = None
+
+
+class RegistrationResponse(BaseModel):
+    tournament_id: int
+    team_id: int
+    status: Literal["pending", "approved", "rejected", "withdrawn"]
+    registered_at: DateTimeOut = None
+    decided_at: DateTimeOut = None
+    decided_by: Optional[int] = None
+    rejection_reason: Optional[str] = None
+
+
+class RegistrationDecision(BaseModel):
+    status: Literal["approved", "rejected"]
+    rejection_reason: Optional[str] = Field(default=None, max_length=500)
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    title: str
+    message: str
+    type: str
+    reference_type: Optional[str] = None
+    reference_id: Optional[int] = None
+    is_read: bool
+    created_at: DateTimeOut = None
