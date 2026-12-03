@@ -5,12 +5,29 @@ users and one team, which remain in the configured database after the run.
 Usage: python scripts/smoke_test.py [http://localhost:8000]
 """
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 import uuid
+from urllib.parse import urlparse
+
+from app.test_safety import validate_test_database
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
+
+
+def assert_isolated_test_server():
+    if os.getenv("ARENAHUB_TEST_MODE") != "1":
+        raise RuntimeError("Smoke test bloqueado: execute via scripts/test_environment.py smoke.")
+    validate_test_database()
+    parsed = urlparse(BASE)
+    if parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise RuntimeError("Smoke test só pode chamar API HTTP local.")
+    with urllib.request.urlopen(BASE + "/_test/ready", timeout=5) as response:
+        ready = json.loads(response.read())
+    if ready != {"environment": "test", "database": "sqlite", "ready": True}:
+        raise RuntimeError("API não confirmou SQLite temporário isolado; nenhum teste foi executado.")
 
 
 def call(method, path, body=None, token=None, expect=(200, 201, 204)):
@@ -39,6 +56,7 @@ def signup(nickname, email, senha):
 
 
 def main():
+    assert_isolated_test_server()
     suffix = uuid.uuid4().hex[:10]
     password = "ArenaHub-test-123"
     token_a, athlete_a = signup(f"cap{suffix}", f"cap{suffix}@arenahub.gg", password)

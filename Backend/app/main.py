@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from . import bracket, models, schemas
 from .auth import create_access_token, get_current_user, hash_password, require_organizer, verify_password
 from .database import engine, get_db
+from .test_safety import test_mode_enabled, validate_test_database
 
 app = FastAPI(
     title="ArenaHub API",
@@ -31,6 +32,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/_test/ready", include_in_schema=False)
+def test_readiness(db: Session = Depends(get_db)):
+    """Private readiness probe used by isolated local integration/E2E runs."""
+    if not test_mode_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    _, database_kind = validate_test_database()
+    db.execute(text("SELECT 1"))
+    return {"environment": "test", "database": database_kind, "ready": True}
+
+
+@app.get("/_test/status/{status_code}", include_in_schema=False)
+def test_status_probe(status_code: int, user: models.User = Depends(get_current_user)):
+    """Exercise client error handling only in the disposable test environment."""
+    if not test_mode_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    if status_code not in {401, 403, 404, 409, 422, 500}:
+        raise HTTPException(status_code=422, detail="Unsupported test status")
+    raise HTTPException(status_code=status_code, detail=f"Test-only HTTP {status_code}")
 
 
 # ============================================================
@@ -433,7 +454,24 @@ def create_team(team: schemas.TeamCreate, db: Session = Depends(get_db), user: m
 
 @app.get("/teams", response_model=List[schemas.TeamResponse])
 def list_teams(db: Session = Depends(get_db)):
-    return db.query(models.Team).order_by(func.lower(models.Team.nome)).all()
+    teams = db.query(models.Team).order_by(func.lower(models.Team.nome)).all()
+    # The legacy JSON list is not synchronized when a player accepts an invite.
+    # Return the active membership roster so organizer screens show current members.
+    result = []
+    for team in teams:
+        members = (
+            db.query(models.User)
+            .join(models.TeamMember, models.TeamMember.user_id == models.User.id)
+            .filter(models.TeamMember.team_id == team.id, models.TeamMember.status == "active")
+            .order_by(models.TeamMember.role.desc(), func.lower(models.User.nickname), func.lower(models.User.nome))
+            .all()
+        )
+        result.append({
+            "id": team.id, "nome": team.nome, "tag": team.tag, "cor": team.cor,
+            "capitao": team.capitao, "capitao_id": team.capitao_id,
+            "jogadores": [member.nickname or member.nome for member in members] or team.jogadores,
+        })
+    return result
 
 
 @app.get("/teams/{team_id}", response_model=schemas.TeamResponse)
@@ -442,10 +480,10 @@ def get_team(team_id: int, db: Session = Depends(get_db)):
 
 
 @app.put("/teams/{team_id}", response_model=schemas.TeamResponse)
-def update_team(team_id: int, payload: schemas.TeamUpdate, db: Session = Depends(get_db), user: models.User = Depends(require_organizer)):
+def update_team(team_id: int, payload: schemas.TeamUpdate, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     team = _get_team(db, team_id)
     if team.capitao_id != user.id:
-        raise HTTPException(status_code=403, detail="Apenas quem cadastrou a equipe pode alterá-la.")
+        raise HTTPException(status_code=403, detail="Apenas o capitão responsável pode alterar esta equipe.")
     data = payload.model_dump(exclude_unset=True)
     if data.get("nome") is not None:
         data["nome"] = data["nome"].strip()
@@ -611,7 +649,11 @@ def remove_team_from_tournament(
 
 @app.post("/tournaments/{tournament_id}/registrations", response_model=schemas.RegistrationResponse, status_code=status.HTTP_201_CREATED)
 def request_registration(tournament_id: int, payload: schemas.RegistrationCreate, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
-    tournament = _get_tournament(db, tournament_id)
+    # Serialize seat checks for this tournament on PostgreSQL so parallel
+    # requests cannot all claim the same final slot.
+    tournament = db.query(models.Tournament).filter_by(id=tournament_id).with_for_update().first()
+    if not tournament:
+        raise HTTPException(status_code=404, detail="Campeonato não encontrado.")
     team_id = payload.team_id
     team = _require_captain(db, team_id, user)
     if tournament.status != "INSCRICOES_ABERTAS":

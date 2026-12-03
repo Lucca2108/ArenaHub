@@ -28,6 +28,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCarregado(true)
   }, [])
 
+  useEffect(() => {
+    function onSessionExpired() {
+      setSessao(null)
+    }
+    window.addEventListener('arenahub:session-expired', onSessionExpired)
+    return () => window.removeEventListener('arenahub:session-expired', onSessionExpired)
+  }, [])
+
   async function login(dados: LoginInput) {
     const resultado = await api.auth.login(dados)
     setSession(resultado) // salva no localStorage

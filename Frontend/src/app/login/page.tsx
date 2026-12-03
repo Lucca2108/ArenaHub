@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Background } from '@/components/layout/Background';
-import { BrandMark } from '@/components/layout/BrandMark';
+import { PublicHeader } from '@/components/layout/PublicHeader'
 import { useAuth } from '@/context/AuthContext';
 import { mensagemDoErro } from '@/services/errors';
 
@@ -18,7 +18,20 @@ export default function UserLoginPage() {
   const [nome, setNome] = useState('');
   const [nickname, setNickname] = useState('');
   const [erro, setErro] = useState('');
+  const [avisoSessao, setAvisoSessao] = useState('');
   const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    const aviso = sessionStorage.getItem('arenahub:auth-notice');
+    if (aviso) {
+      setAvisoSessao(aviso);
+      sessionStorage.removeItem('arenahub:auth-notice');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (window.location.hash === '#cadastro') setIsLogin(false)
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,44 +50,7 @@ export default function UserLoginPage() {
 
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         
-        <header style={{
-          borderBottom: '1px solid #1e293b',
-          backgroundColor: 'rgba(15, 20, 30, 0.9)',
-          backdropFilter: 'blur(8px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          padding: '16px 32px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
-            <BrandMark />
-            <nav style={{ display: 'flex', gap: '24px', fontSize: '14px', fontWeight: 500, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#94a3b8', textDecoration: 'none' }}>Início</Link>
-              <Link href="/campeonatos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Campeonatos</Link>
-              <Link href="/jogos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Jogos</Link>
-              <Link href="/times" style={{ color: '#94a3b8', textDecoration: 'none' }}>Times</Link>
-              <Link href="/hub" style={{ color: '#94a3b8', textDecoration: 'none' }}>Hub do Jogador</Link>
-            </nav>
-          </div>
-
-          <div>
-            <Link
-              href="/"
-              style={{
-                color: '#94a3b8',
-                fontSize: '14px',
-                fontWeight: 600,
-                textDecoration: 'none',
-                transition: 'color 0.2s'
-              }}
-            >
-              ← Voltar para o Início
-            </Link>
-          </div>
-        </header>
+        <PublicHeader />
 
         <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 20px' }}>
           <motion.div
@@ -122,6 +98,7 @@ export default function UserLoginPage() {
               </button>
               <button
                 type="button"
+                id="cadastro"
                 onClick={() => setIsLogin(false)}
                 style={{
                   flex: 1,
@@ -221,6 +198,7 @@ export default function UserLoginPage() {
               </div>
 
               {erro && <p role="alert" style={{ color: '#fb7185', fontSize: '13px' }}>{erro}</p>}
+              {avisoSessao && <p role="status" style={{ color: '#fbbf24', fontSize: '13px' }}>{avisoSessao}</p>}
 
               <button
                 type="submit"

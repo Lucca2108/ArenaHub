@@ -4,6 +4,32 @@
 
 /* ======================= LOGIN ======================= */
 
+.standings-scroll-hint {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .public-auth-header {
+    padding: 12px 16px !important;
+  }
+
+  .public-auth-header__brand {
+    gap: 0 !important;
+  }
+
+  .public-auth-header__nav,
+  .public-auth-header__return {
+    display: none !important;
+  }
+
+  .standings-scroll-hint {
+    display: block;
+    margin: 10px 0 0;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+}
+
 .login {
   position: relative;
   display: grid;
@@ -1964,4 +1990,59 @@
 
 .notfound .btn {
   margin-top: 12px;
+}
+.public-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 14px clamp(16px, 3vw, 32px);
+  border-bottom: 1px solid #1e293b;
+  background: rgba(15, 20, 30, .94);
+  backdrop-filter: blur(8px);
+}
+
+.public-header__brand,
+.public-header__nav,
+.public-header__account {
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.public-header__brand { min-width: 0; }
+.public-header__nav { flex-wrap: wrap; }
+.public-header__account { flex-shrink: 0; }
+
+.public-header a {
+  color: #94a3b8;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.public-header a:hover,
+.public-header a[aria-current="page"] { color: #fff; }
+
+.public-header__account .public-header__signup,
+.public-header__account button {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: #7c3aed;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.public-header__account button { background: #1a2333; border: 1px solid #2a374a; }
+
+@media (max-width: 760px) {
+  .public-header { align-items: flex-start; flex-direction: column; }
+  .public-header__brand { align-items: flex-start; flex-direction: column; gap: 12px; width: 100%; }
+  .public-header__nav { gap: 10px 16px; }
+  .public-header__account { align-self: flex-end; margin-top: -2px; }
 }

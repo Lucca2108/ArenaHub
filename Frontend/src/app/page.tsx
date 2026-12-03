@@ -1,218 +1,73 @@
-'use client';
+'use client'
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Background } from '@/components/layout/Background';
-import { BrandMark } from '@/components/layout/BrandMark';
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { Background } from '@/components/layout/Background'
+import { PublicHeader } from '@/components/layout/PublicHeader'
+import { api } from '@/services/api'
+import { IS_MOCK } from '@/services/config'
+import type { Tournament } from '@/types'
 
 export default function PublicHome() {
-  const [busca, setBusca] = useState('');
+  const [campeonatos, setCampeonatos] = useState<Tournament[]>([])
+  const [busca, setBusca] = useState('')
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(true)
 
-  const campeonatosMock = [
-    {
-      id: 1,
-      titulo: 'VCT 2026 Americas Stage 2',
-      subtitulo: 'ArenaHub Oficial',
-      jogo: 'VALORANT',
-      status: 'AO VIVO',
-      premiacao: '$ 250.000',
-    },
-    {
-      id: 2,
-      titulo: 'CS2 Pro League Season 8',
-      subtitulo: 'Liga Sul-Americana de CS',
-      jogo: 'COUNTER-STRIKE 2',
-      status: 'EM ANDAMENTO',
-      premiacao: '$ 50.000',
-    },
-    {
-      id: 3,
-      titulo: 'LOL Open Cup 2026',
-      subtitulo: 'ArenaHub Community',
-      jogo: 'LEAGUE OF LEGENDS',
-      status: 'INSCRIÇÕES ABERTAS',
-      premiacao: '$ 10.000',
-    },
-    {
-      id: 4,
-      titulo: 'R6 South American Cup 2026',
-      subtitulo: 'Ubisoft / ArenaHub',
-      jogo: 'RAINBOW SIX SIEGE',
-      status: 'PRÓXIMO',
-      premiacao: '$ 20.000',
-    },
-  ];
+  useEffect(() => {
+    let ativo = true
+    api.tournaments.list()
+      .then((items) => { if (ativo) setCampeonatos(items) })
+      .catch((error: unknown) => {
+        if (ativo) setErro(error instanceof Error ? error.message : 'Não foi possível carregar os campeonatos.')
+      })
+      .finally(() => { if (ativo) setCarregando(false) })
+    return () => { ativo = false }
+  }, [])
 
-  const campeonatosFiltrados = campeonatosMock.filter((camp) =>
-    camp.titulo.toLowerCase().includes(busca.toLowerCase()) ||
-    camp.jogo.toLowerCase().includes(busca.toLowerCase())
-  );
+  const filtrados = useMemo(() => campeonatos.filter((item) =>
+    `${item.nome} ${item.jogo}`.toLowerCase().includes(busca.toLowerCase())
+  ), [campeonatos, busca])
 
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', backgroundColor: '#0b0e14', color: '#f8fafc' }}>
-      
-      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, pointerEvents: 'none' }}>
-        <Background />
-      </div>
+    <div style={{ position: 'relative', minHeight: '100vh', background: '#0b0e14', color: '#f8fafc' }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}><Background /></div>
+      <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh' }}>
+        <PublicHeader />
 
-      <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-        
-        {/* NAVBAR SUPERIOR */}
-        <header style={{
-          borderBottom: '1px solid #1e293b',
-          backgroundColor: 'rgba(15, 20, 30, 0.9)',
-          backdropFilter: 'blur(8px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          padding: '16px 32px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
-            <BrandMark />
-            <nav style={{ display: 'flex', gap: '24px', fontSize: '14px', fontWeight: 500, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#fff', textDecoration: 'none' }}>Início</Link>
-              <Link href="/campeonatos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Campeonatos</Link>
-              <Link href="/jogos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Jogos</Link>
-              <Link href="/times" style={{ color: '#94a3b8', textDecoration: 'none' }}>Times</Link>
-              <Link href="/hub" style={{ color: '#94a3b8', textDecoration: 'none' }}>Hub do Jogador</Link>
-            </nav>
-          </div>
-
-          <div>
-            <Link
-              href="/login"
-              style={{
-                backgroundColor: '#7c3aed',
-                color: '#fff',
-                padding: '8px 20px',
-                borderRadius: '9999px',
-                fontSize: '14px',
-                fontWeight: 600,
-                textDecoration: 'none',
-                boxShadow: '0 4px 12px rgba(124, 58, 237, 0.4)',
-                transition: 'all 0.2s'
-              }}
-            >
-              Entrar / Cadastrar
-            </Link>
-          </div>
-        </header>
-
-        {/* CONTEÚDO */}
-        <main style={{ padding: '48px 32px 64px 32px', maxWidth: '1300px', margin: '0 auto', width: '100%', flex: 1 }}>
-          
-          <motion.div 
-            initial={{ opacity: 0, y: -15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px' }}
-          >
+        <main style={{ maxWidth: 1300, width: '100%', margin: '0 auto', padding: '48px 32px 64px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 24, flexWrap: 'wrap', marginBottom: 28 }}>
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 'bold', letterSpacing: '2px', color: '#06b6d4', textTransform: 'uppercase', marginBottom: '6px' }}>
-                — COMPETIÇÕES
-              </div>
-              <h1 style={{ fontSize: '30px', fontWeight: 800, color: '#fff', marginBottom: '8px', letterSpacing: '-0.5px' }}>
-                Campeonatos em Destaque
-              </h1>
-              <p style={{ color: '#94a3b8', fontSize: '14px' }}>
-                Explora os torneios ativos, consulta regulamentos e acompanha as chaves de eliminatórias.
-              </p>
+              <p style={{ color: '#06b6d4', fontSize: 11, fontWeight: 800, letterSpacing: 2 }}>— COMPETIÇÕES</p>
+              <h1 style={{ fontSize: 30, fontWeight: 900, margin: '8px 0' }}>Campeonatos em Destaque</h1>
+              <p style={{ color: '#94a3b8' }}>Explore torneios, consulte regulamentos e acompanhe partidas.</p>
+              {IS_MOCK && <p style={{ color: '#fbbf24', fontSize: 12, marginTop: 8 }}>Modo demonstração: dados locais simulados.</p>}
             </div>
+            <input aria-label="Pesquisar campeonato ou jogo" placeholder="Pesquisar campeonato ou jogo..." value={busca} onChange={(event) => setBusca(event.target.value)} style={{ width: 'min(100%, 320px)', color: '#fff', background: '#121824', border: '1px solid #1e293b', borderRadius: 10, padding: '11px 14px' }} />
+          </div>
 
-            <div style={{ position: 'relative', width: '280px' }}>
-              <input
-                type="text"
-                placeholder="Pesquisar campeonato ou jogo..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                style={{
-                  width: '100%',
-                  backgroundColor: '#121824',
-                  border: '1px solid #1e293b',
-                  borderRadius: '10px',
-                  padding: '10px 14px 10px 36px',
-                  fontSize: '13px',
-                  color: '#fff',
-                  outline: 'none',
-                  boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.2)'
-                }}
-              />
-              <span style={{ position: 'absolute', left: '12px', top: '11px', color: '#64748b', fontSize: '14px' }}>
-                🔍
-              </span>
-            </div>
-          </motion.div>
+          {erro && <p role="alert" style={{ color: '#fb7185' }}>{erro}</p>}
+          {carregando && <p role="status" style={{ color: '#94a3b8' }}>Carregando campeonatos...</p>}
+          {!carregando && !erro && filtrados.length === 0 && <p style={{ color: '#94a3b8' }}>Nenhum campeonato disponível no momento.</p>}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '24px' }}>
-            {campeonatosFiltrados.map((camp, indice) => (
-              <motion.div
-                key={camp.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: indice * 0.08, duration: 0.3 }}
-                style={{
-                  backgroundColor: '#121824',
-                  border: '1px solid #1e293b',
-                  borderRadius: '16px',
-                  padding: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxShadow: '0 8px 20px rgba(0, 0, 0, 0.4)'
-                }}
-              >
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 'bold', padding: '4px 12px', borderRadius: '9999px', backgroundColor: 'rgba(124, 58, 237, 0.2)', color: '#c084fc', border: '1px solid rgba(124, 58, 237, 0.4)' }}>
-                      {camp.status}
-                    </span>
-                    <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                      {camp.jogo}
-                    </span>
-                  </div>
-
-                  <h3 style={{ fontSize: '19px', fontWeight: 700, color: '#fff', marginBottom: '4px' }}>
-                    {camp.titulo}
-                  </h3>
-                  <p style={{ fontSize: '12px', color: '#64748b', marginBottom: '24px' }}>
-                    {camp.subtitulo}
-                  </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 22 }}>
+            {filtrados.map((camp) => (
+              <article key={camp.id} style={{ background: '#121824', border: '1px solid #1e293b', borderRadius: 16, padding: 24, boxShadow: '0 8px 20px rgba(0,0,0,.35)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, color: '#c084fc', fontSize: 11, fontWeight: 800 }}>
+                  <span>{camp.status === 'INSCRICOES_ABERTAS' ? 'INSCRIÇÕES ABERTAS' : camp.status === 'EM_ANDAMENTO' ? 'EM ANDAMENTO' : 'FINALIZADO'}</span>
+                  <span style={{ color: '#94a3b8' }}>{camp.jogo}</span>
                 </div>
-
-                <div style={{ borderTop: '1px solid #1e293b', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', marginBottom: '2px' }}>Premiação</div>
-                    <div style={{ fontSize: '15px', fontWeight: 700, color: '#34d399' }}>{camp.premiacao}</div>
-                  </div>
-
-                  <Link
-                    href={`/campeonatos/${camp.id}`}
-                    style={{
-                      backgroundColor: '#7c3aed',
-                      color: '#fff',
-                      padding: '8px 18px',
-                      borderRadius: '10px',
-                      fontSize: '12px',
-                      fontWeight: 'bold',
-                      textDecoration: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      boxShadow: '0 4px 12px rgba(124, 58, 237, 0.3)'
-                    }}
-                  >
-                    Ver detalhes →
-                  </Link>
+                <h2 style={{ color: '#fff', fontSize: 20, margin: '18px 0 6px' }}>{camp.nome}</h2>
+                <p style={{ color: '#94a3b8', minHeight: 42 }}>{camp.descricao || 'Detalhes do campeonato disponíveis na página do torneio.'}</p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, borderTop: '1px solid #1e293b', paddingTop: 16, marginTop: 18 }}>
+                  <span style={{ color: '#34d399', fontWeight: 700 }}>{camp.premiacao || 'Premiação a definir'}</span>
+                  <Link href={`/campeonatos/${camp.id}`} style={{ color: '#fff', background: '#7c3aed', padding: '9px 14px', borderRadius: 9, textDecoration: 'none', fontSize: 12, fontWeight: 800 }}>Ver detalhes →</Link>
                 </div>
-              </motion.div>
+              </article>
             ))}
           </div>
         </main>
       </div>
     </div>
-  );
+  )
 }

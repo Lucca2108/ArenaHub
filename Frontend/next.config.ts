@@ -4,6 +4,9 @@ import type { NextConfig } from 'next'
 const API_URL = process.env.API_URL || 'http://localhost:8000'
 
 const nextConfig: NextConfig = {
+  // Test runs get a private output/lock directory so they can coexist with the developer's `next dev`.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+
   // Esconde o botão "N" que o Next mostra no canto da tela durante o desenvolvimento
   devIndicators: false,
 

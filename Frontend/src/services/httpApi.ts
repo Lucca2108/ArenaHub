@@ -1,7 +1,7 @@
 import type { Api, Match, Notification, Registration, Team, TeamInvite, Tournament, User } from '@/types'
 import { API_BASE } from './config'
 import { ApiError } from './errors'
-import { getSession } from './session'
+import { clearSession, getSession } from './session'
 import { makeTag } from '@/utils/format'
 
 // Chamadas ao backend FastAPI de verdade. A lista de rotas está no Frontend/README.md.
@@ -37,7 +37,19 @@ async function request<T>(caminho: string, metodo = 'GET', corpo?: object): Prom
     }
   }
 
-  if (!resposta.ok) throw new ApiError(mensagemDeErro(dados, resposta.status), resposta.status)
+  if (!resposta.ok) {
+    // A recusa de uma tentativa de login não deve encerrar outra sessão já aberta.
+    // Um 401 em uma chamada autenticada, por outro lado, significa que o token expirou
+    // ou deixou de ser aceito pelo backend.
+    // A resposta pode chegar depois de um novo login. Só encerra a sessão cujo
+    // token foi enviado nesta requisição, nunca uma credencial mais recente.
+    if (resposta.status === 401 && sessao && caminho !== '/auth/login' && getSession()?.token === sessao.token) {
+      sessionStorage.setItem('arenahub:auth-notice', 'Sua sessão não é mais válida. Entre novamente.')
+      clearSession()
+      window.dispatchEvent(new Event('arenahub:session-expired'))
+    }
+    throw new ApiError(mensagemDeErro(dados, resposta.status), resposta.status)
+  }
   return dados
 }
 
@@ -171,7 +183,7 @@ export const httpApi: Api = {
     searchPlayers(q) { return request<Pick<User, 'id' | 'nome' | 'nickname' | 'avatar_url'>[]>(`/users/search?q=${encodeURIComponent(q)}`) },
     async myTeams() { return (await request<Team[]>('/me/teams')).map(completarEquipe) },
     async teamMembers(id) { return { ...completarEquipe(await request<Team>(`/teams/${id}`)), ...(await request<Team>(`/teams/${id}/members`)) } },
-    async updateTeam(id, data) { return completarEquipe(await request<Team>(`/teams/${id}`, 'PATCH', data)) },
+    async updateTeam(id, data) { return completarEquipe(await request<Team>(`/teams/${id}`, 'PUT', data)) },
     invite(teamId, userId) { return request<TeamInvite>(`/teams/${teamId}/invites`, 'POST', { invited_user_id: userId }) },
     teamInvites(teamId) { return request<TeamInvite[]>(`/teams/${teamId}/invites`) },
     myInvites() { return request<TeamInvite[]>('/me/invites') },

@@ -13,6 +13,7 @@ const linkStyle: React.CSSProperties = { color: '#a78bfa', textDecoration: 'none
 export default function AthleteDashboard() {
   const { user } = useAuth()
   const [teams, setTeams] = useState<Team[]>([])
+  const [teamDirectory, setTeamDirectory] = useState<Team[]>([])
   const [matches, setMatches] = useState<Match[]>([])
   const [registrations, setRegistrations] = useState<Registration[]>([])
   const [invites, setInvites] = useState<TeamInvite[]>([])
@@ -24,22 +25,21 @@ export default function AthleteDashboard() {
   async function refresh() {
     setLoading(true); setError('')
     try {
-      const [t, m, r, i, n, c] = await Promise.all([api.athlete.myTeams(), api.athlete.myMatches(), api.athlete.myRegistrations(), api.athlete.myInvites(), api.athlete.notifications(), api.tournaments.list()])
-      setTeams(t); setMatches(m); setRegistrations(r); setInvites(i); setNotifications(n); setTournaments(c)
+      const [t, m, r, i, n, c, directory] = await Promise.all([api.athlete.myTeams(), api.athlete.myMatches(), api.athlete.myRegistrations(), api.athlete.myInvites(), api.athlete.notifications(), api.tournaments.list(), api.teams.list()])
+      setTeams(t); setMatches(m); setRegistrations(r); setInvites(i); setNotifications(n); setTournaments(c); setTeamDirectory(directory)
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível carregar seu painel.') }
     finally { setLoading(false) }
   }
   useEffect(() => { void refresh() }, [])
 
-  const teamNames = new Map(teams.map((t) => [t.id, t.nome]))
+  const teamNames = new Map(teamDirectory.map((t) => [t.id, t.nome]))
   const tournamentNames = new Map(tournaments.map((t) => [t.id, t.nome]))
   const proximas = matches.filter((m) => m.status !== 'FINALIZADO').sort((a, b) => (a.data_hora || '').localeCompare(b.data_hora || '')).slice(0, 4)
   const recentes = matches.filter((m) => m.status === 'FINALIZADO').slice(-3).reverse()
 
   return <main style={{ minHeight: '100vh', background: '#0b0e14', color: '#f8fafc', padding: '28px clamp(16px, 4vw, 56px)' }}>
-    <header style={{ maxWidth: 1200, margin: '0 auto 28px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+    <header style={{ maxWidth: 1200, margin: '0 auto 28px' }}>
       <div><p style={{ color: '#a78bfa', textTransform: 'uppercase', letterSpacing: 2, fontSize: 11, fontWeight: 800 }}>ArenaHub · área do atleta</p><h1 style={{ margin: '6px 0', fontSize: 30 }}>Olá, {user?.nickname || user?.nome || 'atleta'}</h1><p style={{ color: '#94a3b8', margin: 0 }}>Suas equipes, inscrições e próximas partidas em um só lugar.</p></div>
-      <nav style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}><Link style={linkStyle} href="/atleta/equipes">Minhas equipes</Link><Link style={linkStyle} href="/atleta/campeonatos">Campeonatos</Link><Link style={linkStyle} href="/atleta/perfil">Perfil</Link><Link style={linkStyle} href="/atleta/notificacoes"><Bell size={16} /> Notificações{notifications.filter((n) => !n.is_read).length ? ` (${notifications.filter((n) => !n.is_read).length})` : ''}</Link></nav>
     </header>
     <section style={{ maxWidth: 1200, margin: '0 auto' }}>
       {error && <div role="alert" style={{ ...card, borderColor: '#fb7185', marginBottom: 16 }}>{error} <button onClick={() => void refresh()}>Tentar novamente</button></div>}

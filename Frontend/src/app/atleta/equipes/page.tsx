@@ -14,6 +14,8 @@ export default function AthleteTeamsPage() {
   const [incoming, setIncoming] = useState<TeamInvite[]>([])
   const [players, setPlayers] = useState<Pick<User, 'id' | 'nome' | 'nickname'>[]>([])
   const [form, setForm] = useState({ nome: '', tag: '', cor: '#00f0ff', descricao: '' })
+  const [teamEdit, setTeamEdit] = useState({ nome: '', tag: '', descricao: '' })
+  const [editingTeam, setEditingTeam] = useState(false)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -37,6 +39,18 @@ export default function AthleteTeamsPage() {
     event.preventDefault(); setError('')
     try { const team = await api.teams.create({ ...form, capitao: user?.nickname || user?.nome || '', jogadores: [] }); setForm({ nome: '', tag: '', cor: '#00f0ff', descricao: '' }); await refresh(); await openTeam(team) }
     catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível criar a equipe.') }
+  }
+  async function saveTeam(event: React.FormEvent) {
+    event.preventDefault()
+    if (!selected) return
+    try {
+      await api.athlete.updateTeam(selected.id, teamEdit)
+      setEditingTeam(false)
+      await refresh()
+      const updated = await api.athlete.teamMembers(selected.id)
+      setSelected(updated)
+      setInvites(updated.capitao_id === user?.id ? await api.athlete.teamInvites(updated.id) : [])
+    } catch (e) { setError(e instanceof Error ? e.message : 'Falha ao editar equipe.') }
   }
   async function searchPlayers() {
     try { setPlayers(await api.athlete.searchPlayers(query)) }
@@ -67,6 +81,8 @@ export default function AthleteTeamsPage() {
         <section style={box}><h2>Equipes</h2>{loading ? <p>Carregando…</p> : teams.length ? teams.map((team) => <p key={team.id}><button style={{ ...button, background: team.cor }} onClick={() => void openTeam(team)}>[{team.tag}] {team.nome}</button> <span style={{ color: '#94a3b8' }}>{team.capitao_id === user?.id ? 'Capitão' : 'Jogador'}</span></p>) : <p style={{ color: '#94a3b8' }}>Você ainda não participa de uma equipe.</p>}</section>
       </div>
       {selected && <section style={{ ...box, marginTop: 18 }}><h2>[{selected.tag}] {selected.nome}</h2><p>{selected.descricao || 'Sem descrição'} · capitão: {selected.capitao || '—'}</p>
+        {selected.capitao_id === user?.id && !editingTeam && <button style={button} onClick={() => { setTeamEdit({ nome: selected.nome, tag: selected.tag || '', descricao: selected.descricao || '' }); setEditingTeam(true) }}>Editar equipe</button>}
+        {editingTeam && <form onSubmit={saveTeam} style={{ display: 'grid', gap: 10, marginTop: 12 }}><label>Nome<input required minLength={2} value={teamEdit.nome} onChange={(e) => setTeamEdit({ ...teamEdit, nome: e.target.value })} /></label><label>Tag<input maxLength={8} value={teamEdit.tag} onChange={(e) => setTeamEdit({ ...teamEdit, tag: e.target.value })} /></label><label>{'Descri\u00e7\u00e3o'}<input value={teamEdit.descricao} onChange={(e) => setTeamEdit({ ...teamEdit, descricao: e.target.value })} /></label><div><button style={button}>{'Salvar altera\u00e7\u00f5es'}</button> <button type="button" onClick={() => setEditingTeam(false)}>Cancelar</button></div></form>}
         <h3>Titulares e reservas</h3>{(selected.members || []).map((member: TeamMember) => <div key={member.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid #263244', padding: '10px 0' }}>
           <span>{member.nickname || member.nome} · {member.role === 'captain' ? 'Capitão' : member.position === 'starter' ? 'Titular' : 'Reserva'}</span>
           {selected.capitao_id === user?.id && member.role !== 'captain' && <><select value={member.position} onChange={(e) => void update(() => api.athlete.setMemberPosition(selected.id, member.user_id, e.target.value as 'starter' | 'reserve'))}><option value="starter">Titular</option><option value="reserve">Reserva</option></select><button onClick={() => void update(() => api.athlete.removeMember(selected.id, member.user_id))}>Remover</button><button onClick={() => void update(() => api.athlete.transferCaptain(selected.id, member.user_id))}>Transferir capitania</button></>}

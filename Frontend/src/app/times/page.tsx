@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Background } from '@/components/layout/Background';
-import { BrandMark } from '@/components/layout/BrandMark';
+import { PublicHeader } from '@/components/layout/PublicHeader'
 import { Shield, ArrowRight } from 'lucide-react';
 
 export default function TimesPage() {
@@ -24,47 +24,7 @@ export default function TimesPage() {
       <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         
         {/* NAVBAR SUPERIOR */}
-        <header style={{
-          borderBottom: '1px solid #1e293b',
-          backgroundColor: 'rgba(15, 20, 30, 0.9)',
-          backdropFilter: 'blur(8px)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          padding: '16px 32px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '32px' }}>
-            <BrandMark />
-            <nav style={{ display: 'flex', gap: '24px', fontSize: '14px', fontWeight: 500, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#94a3b8', textDecoration: 'none' }}>Início</Link>
-              <Link href="/campeonatos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Campeonatos</Link>
-              <Link href="/jogos" style={{ color: '#94a3b8', textDecoration: 'none' }}>Jogos</Link>
-              <Link href="/times" style={{ color: '#fff', textDecoration: 'none' }}>Times</Link>
-              <Link href="/hub" style={{ color: '#94a3b8', textDecoration: 'none' }}>Hub do Jogador</Link>
-            </nav>
-          </div>
-
-          <div>
-            <Link
-              href="/login"
-              style={{
-                backgroundColor: '#7c3aed',
-                color: '#fff',
-                padding: '8px 20px',
-                borderRadius: '9999px',
-                fontSize: '14px',
-                fontWeight: 600,
-                textDecoration: 'none',
-                boxShadow: '0 4px 12px rgba(124, 58, 237, 0.4)'
-              }}
-            >
-              Entrar / Cadastrar
-            </Link>
-          </div>
-        </header>
+        <PublicHeader />
 
         {/* CONTEÚDO */}
         <main style={{ padding: '48px 32px 64px 32px', maxWidth: '1200px', margin: '0 auto', width: '100%', flex: 1 }}>

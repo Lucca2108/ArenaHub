@@ -3,9 +3,11 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 import type { Registration, Team, Tournament } from '@/types'
 
 export default function AthleteTournamentsPage() {
+  const { user } = useAuth()
   const [tournaments, setTournaments] = useState<Tournament[]>([])
   const [teams, setTeams] = useState<Team[]>([])
   const [registrations, setRegistrations] = useState<Registration[]>([])
@@ -25,7 +27,7 @@ export default function AthleteTournamentsPage() {
       <h2>{t.nome}</h2><p>{t.jogo} · {t.formato === 'eliminatoria' ? 'Eliminação' : 'Pontos corridos'} · {t.status}</p><p>{t.descricao}</p><p>Vagas: {t.team_ids.length}/{t.max_equipes}</p><Link href={`/campeonatos/${t.id}`} style={{ color: '#a78bfa' }}>Detalhes públicos →</Link>
       {teams.map((team) => {
         const registration = registrations.find((r) => r.tournament_id === t.id && r.team_id === team.id)
-        return <div key={team.id} style={{ borderTop: '1px solid #263244', paddingTop: 10, marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{team.nome}</span>{registration ? <strong>{registration.status}</strong> : t.status === 'INSCRICOES_ABERTAS' && <button onClick={async () => { try { await api.athlete.registerTeam(t.id, team.id); await refresh() } catch (e) { setError(e instanceof Error ? e.message : 'Falha na inscrição.') } }}>Solicitar inscrição</button>}</div>
+        return <div key={team.id} style={{ borderTop: '1px solid #263244', paddingTop: 10, marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{team.nome}</span>{registration ? <strong>{registration.status}</strong> : t.status === 'INSCRICOES_ABERTAS' && team.capitao_id === user?.id && <button onClick={async () => { try { await api.athlete.registerTeam(t.id, team.id); await refresh() } catch (e) { setError(e instanceof Error ? e.message : 'Falha na inscrição.') } }}>Solicitar inscrição</button>}</div>
       })}
     </article>)}</div>
   </div></main>
