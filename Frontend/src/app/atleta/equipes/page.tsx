@@ -65,12 +65,12 @@ export default function AthleteTeamsPage() {
 
   const box: React.CSSProperties = { background: '#121824', border: '1px solid #1e293b', borderRadius: 14, padding: 18 }
   const button: React.CSSProperties = { background: '#7c3aed', color: 'white', border: 0, borderRadius: 8, padding: '9px 13px', cursor: 'pointer' }
-  return <main style={{ minHeight: '100vh', background: '#0b0e14', color: '#f8fafc', padding: 28 }}>
+  return <main className="athlete-teams" style={{ minHeight: '100vh', background: '#0b0e14', color: '#f8fafc', padding: 28 }}>
     <div style={{ maxWidth: 1100, margin: 'auto' }}>
       <Link href="/atleta" style={{ color: '#a78bfa' }}>← Painel</Link><h1>Minhas equipes</h1>
       {error && <p role="alert" style={{ color: '#fb7185' }}>{error}</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 16 }}>
-        <section style={box}><h2>Criar equipe</h2><form onSubmit={createTeam} style={{ display: 'grid', gap: 10 }}>
+        <section className="team-create-card" style={box}><h2>Criar equipe</h2><form onSubmit={createTeam} style={{ display: 'grid', gap: 10 }}>
           <input required minLength={2} placeholder="Nome da equipe" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
           <input maxLength={8} placeholder="Tag (opcional)" value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} />
           <input placeholder="Descrição (opcional)" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />

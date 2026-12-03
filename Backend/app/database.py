@@ -9,6 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 DATABASE_URL = os.getenv("DATABASE_URL")
+USE_DATABASE_URL_IN_DEVELOPMENT = os.getenv("USE_DATABASE_URL_IN_DEVELOPMENT", "false").strip().lower() in {"1", "true", "yes"}
 
 if ENVIRONMENT == "test":
     from app.test_safety import validate_test_database
@@ -19,10 +20,15 @@ if ENVIRONMENT == "test":
         connect_args={"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite:") else {},
         pool_pre_ping=True,
     )
-elif ENVIRONMENT in {"production", "staging"} and DATABASE_URL:
+elif DATABASE_URL and (
+    ENVIRONMENT in {"production", "staging"}
+    or (ENVIRONMENT == "development" and USE_DATABASE_URL_IN_DEVELOPMENT)
+):
     # Ajusta o prefixo da URL caso o provider forneça postgres:// em vez de postgresql://
     if DATABASE_URL.startswith("postgres://"):
-        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif DATABASE_URL.startswith("postgresql://"):
+        DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
         
     SQLALCHEMY_DATABASE_URL = DATABASE_URL
     # Conexão com NeonDB (PostgreSQL)
