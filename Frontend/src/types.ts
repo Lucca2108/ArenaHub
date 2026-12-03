@@ -15,6 +15,8 @@ export interface User {
   nome: string
   email: string
   role: string
+  nickname?: string | null
+  avatar_url?: string | null
 }
 
 // O que fica salvo depois do login
@@ -31,6 +33,50 @@ export interface Team {
   capitao: string
   jogadores: string[] // lista de nicks
   capitao_id?: number // "?" = campo opcional
+  descricao?: string | null
+  logo_url?: string | null
+  members?: TeamMember[]
+}
+
+export interface TeamMember {
+  id: number
+  team_id?: number
+  user_id: number
+  nome: string
+  nickname?: string | null
+  role: 'captain' | 'player'
+  position: 'starter' | 'reserve'
+  status: 'active' | 'inactive'
+}
+
+export interface TeamInvite {
+  id: number
+  team_id: number
+  team_name: string
+  invited_user_id: number
+  invited_by: number
+  status: string
+  created_at?: string | null
+}
+
+export interface Registration {
+  tournament_id: number
+  team_id: number
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn'
+  registered_at?: string | null
+  rejection_reason?: string | null
+}
+
+export interface Notification {
+  id: number
+  user_id?: number
+  title: string
+  message: string
+  type: string
+  reference_type?: string | null
+  reference_id?: number | null
+  is_read: boolean
+  created_at?: string | null
 }
 
 export interface Tournament {
@@ -70,6 +116,7 @@ export interface LoginInput {
 
 export interface RegisterInput {
   nome: string
+  nickname?: string
   email: string
   senha: string
 }
@@ -123,6 +170,8 @@ export interface Api {
     update(id: number, dados: TournamentInput): Promise<Tournament>
     remove(id: number): Promise<void>
     enrollTeams(id: number, teamIds: number[]): Promise<void>
+    registrations(id: number): Promise<Registration[]>
+    decideRegistration(tournamentId: number, teamId: number, status: 'approved' | 'rejected', rejection_reason?: string): Promise<Registration>
     removeTeam(id: number, teamId: number): Promise<void>
     generateMatches(id: number): Promise<void>
     nextRound(id: number): Promise<void>
@@ -138,6 +187,27 @@ export interface Api {
     schedule(id: number, dataHora: string | null): Promise<Match>
     start(id: number): Promise<Match>
     saveResult(id: number, placar: ResultInput): Promise<Match>
+  }
+  athlete: {
+    me(): Promise<User>
+    updateProfile(data: { nome?: string; nickname?: string; avatar_url?: string | null }): Promise<User>
+    searchPlayers(q: string): Promise<Pick<User, 'id' | 'nome' | 'nickname' | 'avatar_url'>[]>
+    myTeams(): Promise<Team[]>
+    teamMembers(id: number): Promise<Team>
+    updateTeam(id: number, data: Partial<TeamInput> & { descricao?: string; logo_url?: string | null }): Promise<Team>
+    invite(teamId: number, userId: number): Promise<TeamInvite>
+    teamInvites(teamId: number): Promise<TeamInvite[]>
+    myInvites(): Promise<TeamInvite[]>
+    respondInvite(id: number, status: 'accepted' | 'rejected' | 'cancelled'): Promise<TeamInvite>
+    setMemberPosition(teamId: number, userId: number, position: 'starter' | 'reserve'): Promise<Team>
+    removeMember(teamId: number, userId: number): Promise<void>
+    transferCaptain(teamId: number, userId: number): Promise<Team>
+    registerTeam(tournamentId: number, teamId: number): Promise<Registration>
+    myRegistrations(): Promise<Registration[]>
+    myMatches(): Promise<Match[]>
+    notifications(): Promise<Notification[]>
+    markNotificationRead(id: number): Promise<Notification>
+    markAllNotificationsRead(): Promise<void>
   }
   resetDemo: (() => Promise<void>) | null // só existe no modo demo
 }

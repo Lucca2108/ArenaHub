@@ -1,4 +1,4 @@
-import type { Api, Confronto, Match, Team, Tournament, TournamentInput, TeamInput, User } from '@/types'
+import type { Api, Confronto, Match, Notification, Registration, Team, TeamInvite, TeamMember, Tournament, TournamentInput, TeamInput, User } from '@/types'
 import { ApiError } from './errors'
 import { getSession } from './session'
 import { roundRobin, eliminationRound, matchWinner, shuffle } from '@/utils/bracket'
@@ -22,6 +22,10 @@ interface Banco {
   teams: Team[]
   tournaments: Tournament[]
   matches: Match[]
+  members: TeamMember[]
+  invites: TeamInvite[]
+  registrations: Registration[]
+  notifications: Notification[]
 }
 
 // ---------- Funções auxiliares ----------
@@ -61,7 +65,7 @@ function usuarioLogadoId(): number {
 // ---------- Dados de exemplo ----------
 
 function dadosIniciais(): Banco {
-  const users: UsuarioDemo[] = [{ id: 1, nome: 'Organizador ArenaHub', email: 'organizador@arenahub.gg', senha: 'arena123', role: 'organizador' }]
+  const users: UsuarioDemo[] = [{ id: 1, nome: 'Organizador ArenaHub', nickname: 'organizador', email: 'organizador@arenahub.gg', senha: 'arena123', role: 'organizador' }]
 
   function equipe(id: number, nome: string, tag: string, cor: string, jogadores: string[]): Team {
     // o primeiro jogador da lista é o capitão
@@ -167,7 +171,7 @@ function dadosIniciais(): Banco {
   matches.push({ id: 17, tournament_id: 3, rodada: 1, team_a_id: 6, team_b_id: 8, score_a: 2, score_b: 4, status: 'FINALIZADO', data_hora: dia })
   matches.push({ id: 18, tournament_id: 3, rodada: 2, team_a_id: 1, team_b_id: 8, score_a: 3, score_b: 2, status: 'FINALIZADO', data_hora: dia })
 
-  return { users, teams, tournaments, matches }
+  return { users, teams, tournaments, matches, members: [], invites: [], registrations: [], notifications: [] }
 }
 
 // ---------- O "banco de dados" ----------
@@ -179,6 +183,10 @@ function carregarBanco(): Banco {
     // primeira vez: lê do navegador ou cria os dados de exemplo
     const salvo = localStorage.getItem(CHAVE)
     const dados: Banco = salvo ? JSON.parse(salvo) : dadosIniciais()
+    dados.members ??= []
+    dados.invites ??= []
+    dados.registrations ??= []
+    dados.notifications ??= []
     banco = dados
     salvarBanco()
     return dados
@@ -303,20 +311,20 @@ export const mockApi: Api = {
       await esperar(500)
       const user = carregarBanco().users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
       if (!user || user.senha !== senha) throw new ApiError('E-mail ou senha inválidos.', 401)
-      if (user.role !== 'organizador') throw new ApiError('Acesso restrito a organizadores.', 403)
       return { token: `token-demo-${user.id}`, user: { id: user.id, nome: user.nome, email: user.email, role: user.role } }
     },
 
-    async register({ nome, email, senha }) {
+    async register({ nome, nickname, email, senha }) {
       await esperar(500)
       const { users } = carregarBanco()
       if (users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase())) {
         throw new ApiError('E-mail já cadastrado.', 400)
       }
-      const user: UsuarioDemo = { id: proximoId(users), nome, email, senha, role: 'organizador' }
+      if (users.some((u) => (u.nickname || '').toLowerCase() === (nickname || '').toLowerCase())) throw new ApiError('Nickname já cadastrado.', 400)
+      const user: UsuarioDemo = { id: proximoId(users), nome, nickname: nickname || email.split('@')[0], email, senha, role: 'jogador' }
       users.push(user)
       salvarBanco()
-      return { id: user.id, nome, email, role: user.role }
+      return { id: user.id, nome, nickname: user.nickname, email, role: user.role }
     },
   },
 
@@ -397,6 +405,30 @@ export const mockApi: Api = {
       salvarBanco()
     },
 
+    async registrations(id) {
+      await esperar()
+      const tournament = buscarCampeonato(id)
+      const db = carregarBanco()
+      const legacy: Registration[] = tournament.team_ids.filter((teamId) => !db.registrations.some((r) => r.tournament_id === id && r.team_id === teamId)).map((team_id) => ({ tournament_id: id, team_id, status: 'approved' }))
+      return copia([...db.registrations.filter((r) => r.tournament_id === id), ...legacy])
+    },
+
+    async decideRegistration(tournamentId, teamId, status, rejection_reason) {
+      const db = carregarBanco()
+      const row = db.registrations.find((r) => r.tournament_id === tournamentId && r.team_id === teamId)
+      if (!row || row.status !== 'pending') throw new ApiError('Solicitação pendente não encontrada.', 404)
+      if (status === 'approved') {
+        const tournament = buscarCampeonato(tournamentId)
+        const occupied = db.registrations.filter((r) => r.tournament_id === tournamentId && r.status === 'approved').length + tournament.team_ids.filter((id) => !db.registrations.some((r) => r.tournament_id === tournamentId && r.team_id === id)).length
+        if (occupied >= tournament.max_equipes) throw new ApiError('Não há vagas disponíveis.', 422)
+        if (!tournament.team_ids.includes(teamId)) tournament.team_ids.push(teamId)
+      }
+      row.status = status
+      row.rejection_reason = rejection_reason
+      salvarBanco()
+      return copia(row)
+    },
+
     async removeTeam(id, teamId) {
       await esperar()
       const tournament = buscarCampeonato(id)
@@ -465,6 +497,8 @@ export const mockApi: Api = {
       const team: Team = { id: proximoId(teams), nome: '', tag: '', cor: '', capitao: '', jogadores: [], capitao_id: usuarioLogadoId() }
       preencherEquipe(team, dados)
       teams.push(team)
+      const user = carregarBanco().users.find((u) => u.id === usuarioLogadoId())
+      if (user?.role === 'jogador') carregarBanco().members.push({ id: proximoId(carregarBanco().members), team_id: team.id, user_id: user.id, nome: user.nome, nickname: user.nickname, role: 'captain', position: 'starter', status: 'active' })
       salvarBanco()
       return copia(team)
     },
@@ -492,6 +526,7 @@ export const mockApi: Api = {
         t.team_ids = t.team_ids.filter((teamId) => teamId !== team.id)
       }
       db.teams = db.teams.filter((t) => t.id !== team.id)
+      db.members = db.members.filter((m) => m.team_id !== team.id)
       salvarBanco()
     },
   },
@@ -540,6 +575,115 @@ export const mockApi: Api = {
       salvarBanco()
       return copia(partida)
     },
+  },
+
+  athlete: {
+    async me() {
+      await esperar()
+      const current = carregarBanco().users.find((u) => u.id === usuarioLogadoId())
+      if (!current) throw new ApiError('Sessão inválida.', 401)
+      const { senha: _senha, ...user } = current
+      return copia(user)
+    },
+    async updateProfile(data) {
+      const current = carregarBanco().users.find((u) => u.id === usuarioLogadoId())
+      if (!current) throw new ApiError('Sessão inválida.', 401)
+      if (data.nickname && carregarBanco().users.some((u) => u.id !== current.id && u.nickname?.toLowerCase() === data.nickname!.toLowerCase())) throw new ApiError('Nickname já cadastrado.', 409)
+      Object.assign(current, data)
+      salvarBanco()
+      const { senha: _senha, ...user } = current
+      return copia(user)
+    },
+    async searchPlayers(q) {
+      await esperar()
+      return copia(carregarBanco().users.filter((u) => u.role === 'jogador' && u.id !== usuarioLogadoId() && u.nickname?.toLowerCase().includes(q.toLowerCase())).map(({ id, nome, nickname, avatar_url }) => ({ id, nome, nickname, avatar_url })))
+    },
+    async myTeams() {
+      const db = carregarBanco()
+      const ids = new Set(db.members.filter((m) => m.user_id === usuarioLogadoId() && m.status === 'active').map((m) => m.team_id))
+      return copia(db.teams.filter((t) => ids.has(t.id)))
+    },
+    async teamMembers(id) {
+      const db = carregarBanco()
+      const team = buscarEquipe(id)
+      team.members = db.members.filter((m) => m.team_id === id && m.status === 'active')
+      return copia(team)
+    },
+    async updateTeam(id, data) {
+      const team = buscarEquipe(id)
+      Object.assign(team, data)
+      salvarBanco()
+      return copia(team)
+    },
+    async invite(teamId, userId) {
+      const db = carregarBanco()
+      const team = buscarEquipe(teamId)
+      if (db.invites.some((i) => i.team_id === teamId && i.invited_user_id === userId && i.status === 'pending')) throw new ApiError('Já existe um convite pendente.', 409)
+      const target = db.users.find((u) => u.id === userId)
+      if (!target) throw new ApiError('Atleta não encontrado.', 404)
+      const invite: TeamInvite = { id: proximoId(db.invites), team_id: teamId, team_name: team.nome, invited_user_id: userId, invited_by: usuarioLogadoId(), status: 'pending', created_at: new Date().toISOString() }
+      db.invites.push(invite)
+      db.notifications.push({ id: proximoId(db.notifications), user_id: userId, title: 'Convite para equipe', message: `${team.nome} convidou você.`, type: 'team_invite', reference_type: 'team', reference_id: teamId, is_read: false })
+      salvarBanco()
+      return copia(invite)
+    },
+    async teamInvites(teamId) { return copia(carregarBanco().invites.filter((i) => i.team_id === teamId && i.status === 'pending')) },
+    async myInvites() { return copia(carregarBanco().invites.filter((i) => i.invited_user_id === usuarioLogadoId() && i.status === 'pending')) },
+    async respondInvite(id, status) {
+      const db = carregarBanco()
+      const invite = db.invites.find((i) => i.id === id)
+      if (!invite || invite.status !== 'pending') throw new ApiError('Convite não disponível.', 404)
+      invite.status = status
+      if (status === 'accepted') {
+        const user = db.users.find((u) => u.id === usuarioLogadoId())!
+        db.members.push({ id: proximoId(db.members), team_id: invite.team_id, user_id: user.id, nome: user.nome, nickname: user.nickname, role: 'player', position: 'starter', status: 'active' })
+      }
+      salvarBanco()
+      return copia(invite)
+    },
+    async setMemberPosition(teamId, userId, position) {
+      const member = carregarBanco().members.find((m) => m.team_id === teamId && m.user_id === userId)
+      if (member) member.position = position
+      salvarBanco()
+      return this.teamMembers(teamId)
+    },
+    async removeMember(teamId, userId) {
+      const db = carregarBanco()
+      db.members = db.members.filter((m) => !(m.team_id === teamId && m.user_id === userId))
+      salvarBanco()
+    },
+    async transferCaptain(teamId, userId) {
+      const db = carregarBanco()
+      const team = buscarEquipe(teamId)
+      const next = db.members.find((m) => m.team_id === teamId && m.user_id === userId)
+      if (!next) throw new ApiError('Integrante não encontrado.', 404)
+      db.members.forEach((m) => { if (m.team_id === teamId) m.role = m.user_id === userId ? 'captain' : 'player' })
+      team.capitao_id = userId
+      team.capitao = next.nickname || next.nome
+      salvarBanco()
+      return this.teamMembers(teamId)
+    },
+    async registerTeam(tournamentId, teamId) {
+      const db = carregarBanco()
+      const tournament = buscarCampeonato(tournamentId)
+      if (db.registrations.some((r) => r.tournament_id === tournamentId && r.team_id === teamId)) throw new ApiError('Equipe já inscrita.', 409)
+      if (tournament.status !== 'INSCRICOES_ABERTAS') throw new ApiError('Inscrições encerradas.', 409)
+      const row: Registration = { tournament_id: tournamentId, team_id: teamId, status: 'pending', registered_at: new Date().toISOString() }
+      db.registrations.push(row)
+      salvarBanco()
+      return copia(row)
+    },
+    async myRegistrations() { return copia(carregarBanco().registrations.filter((r) => carregarBanco().members.some((m) => m.user_id === usuarioLogadoId() && m.team_id === r.team_id))) },
+    async myMatches() { const ids = (await this.myTeams()).map((t) => t.id); return copia(carregarBanco().matches.filter((m) => ids.includes(m.team_a_id) || (m.team_b_id !== null && ids.includes(m.team_b_id)))) },
+    async notifications() { return copia(carregarBanco().notifications.filter((n) => n.user_id === usuarioLogadoId())) },
+    async markNotificationRead(id) {
+      const row = carregarBanco().notifications.find((n) => n.id === id)
+      if (!row) throw new ApiError('Notificação não encontrada.', 404)
+      row.is_read = true
+      salvarBanco()
+      return copia(row)
+    },
+    async markAllNotificationsRead() { carregarBanco().notifications.forEach((n) => { n.is_read = true }); salvarBanco() },
   },
 
   async resetDemo() {

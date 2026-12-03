@@ -48,7 +48,7 @@ No Next.js, **cada pasta dentro de `src/app` vira um endereço**, e o arquivo `p
 
 | Endereço | Arquivo | Tela |
 | :--- | :--- | :--- |
-| `/admin/login` | `app/admin/login/page.tsx` | Login e cadastro de organizador |
+| `/admin/login` | `app/admin/login/page.tsx` | Login de organizador existente |
 | `/admin` | `app/admin/(painel)/page.tsx` | Dashboard: indicadores, partidas ao vivo, próximas partidas |
 | `/admin/campeonatos` | `app/admin/(painel)/campeonatos/page.tsx` | Lista com filtros; criar, editar e excluir |
 | `/admin/campeonatos/3` | `app/admin/(painel)/campeonatos/[id]/page.tsx` | Detalhes: inscrições, gerar partidas, próxima fase, chaveamento, classificação, campeão |
@@ -136,6 +136,21 @@ O token (quando existir) vai em `Authorization: Bearer <token>`.
 | POST | `/matches/{id}/result` | `{score_a, score_b, finalizar}` | partida | ✅ |
 
 `finalizar: false` salva placar parcial e deixa a partida `EM_ANDAMENTO`; `true` muda para `FINALIZADO` e deve disparar a atualização da classificação.
+
+## Área do atleta
+
+O login em `/login` autentica via serviço atual (API ou Mock). Cadastros públicos sempre criam perfil de atleta; um papel enviado pelo navegador não concede acesso de organizador. Após autenticar, cada papel segue para a área correspondente.
+
+| Rota | Uso |
+| :--- | :--- |
+| `/atleta` | Painel, convites, inscrições, partidas e notificações recentes |
+| `/atleta/equipes` | Criar equipe, aceitar convites, pesquisar atletas e gerenciar elenco como capitão |
+| `/atleta/campeonatos` | Consultar campeonatos e solicitar inscrição com uma equipe própria |
+| `/atleta/partidas` | Consultar horários e resultados vinculados às equipes |
+| `/atleta/notificacoes` | Ler e marcar notificações; atualiza a lista a cada 30 segundos |
+| `/atleta/perfil` | Editar nome e nickname |
+
+No modo `api`, essas telas usam JWT e o FastAPI; erros do backend são exibidos e não ativam dados simulados. No modo `mock`, os serviços equivalentes são mantidos no banco de demonstração do navegador. Para cadastro e equipes com persistência real, aplique `alembic upgrade head` antes de iniciar o backend.
 
 ### Regras que o painel espera do backend
 

@@ -10,7 +10,16 @@ load_dotenv(BASE_DIR / ".env")
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-if ENVIRONMENT in {"production", "staging"} and DATABASE_URL:
+if ENVIRONMENT == "test":
+    from app.test_safety import validate_test_database
+
+    SQLALCHEMY_DATABASE_URL, _TEST_DATABASE_KIND = validate_test_database()
+    engine = create_engine(
+        SQLALCHEMY_DATABASE_URL,
+        connect_args={"check_same_thread": False} if SQLALCHEMY_DATABASE_URL.startswith("sqlite:") else {},
+        pool_pre_ping=True,
+    )
+elif ENVIRONMENT in {"production", "staging"} and DATABASE_URL:
     # Ajusta o prefixo da URL caso o provider forneça postgres:// em vez de postgresql://
     if DATABASE_URL.startswith("postgres://"):
         DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)

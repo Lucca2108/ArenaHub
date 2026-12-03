@@ -1,7 +1,7 @@
-import type { Api, Match, Team, Tournament, User } from '@/types'
+import type { Api, Match, Notification, Registration, Team, TeamInvite, Tournament, User } from '@/types'
 import { API_BASE } from './config'
 import { ApiError } from './errors'
-import { getSession } from './session'
+import { clearSession, getSession } from './session'
 import { makeTag } from '@/utils/format'
 
 // Chamadas ao backend FastAPI de verdade. A lista de rotas está no Frontend/README.md.
@@ -37,7 +37,19 @@ async function request<T>(caminho: string, metodo = 'GET', corpo?: object): Prom
     }
   }
 
-  if (!resposta.ok) throw new ApiError(mensagemDeErro(dados, resposta.status), resposta.status)
+  if (!resposta.ok) {
+    // A recusa de uma tentativa de login não deve encerrar outra sessão já aberta.
+    // Um 401 em uma chamada autenticada, por outro lado, significa que o token expirou
+    // ou deixou de ser aceito pelo backend.
+    // A resposta pode chegar depois de um novo login. Só encerra a sessão cujo
+    // token foi enviado nesta requisição, nunca uma credencial mais recente.
+    if (resposta.status === 401 && sessao && caminho !== '/auth/login' && getSession()?.token === sessao.token) {
+      sessionStorage.setItem('arenahub:auth-notice', 'Sua sessão não é mais válida. Entre novamente.')
+      clearSession()
+      window.dispatchEvent(new Event('arenahub:session-expired'))
+    }
+    throw new ApiError(mensagemDeErro(dados, resposta.status), resposta.status)
+  }
   return dados
 }
 
@@ -88,8 +100,8 @@ export const httpApi: Api = {
       const dados = await request<{ access_token: string; user: User }>('/auth/login', 'POST', { email, senha })
       return { token: dados.access_token, user: dados.user }
     },
-    register({ nome, email, senha }) {
-      return request('/users', 'POST', { nome, email, senha, role: 'organizador' })
+    register({ nome, nickname, email, senha }) {
+      return request('/users', 'POST', { nome, nickname, email, senha })
     },
   },
 
@@ -115,6 +127,10 @@ export const httpApi: Api = {
       for (const teamId of teamIds) {
         await request(`/tournaments/${id}/teams`, 'POST', { team_id: teamId })
       }
+    },
+    registrations(id) { return request<Registration[]>(`/tournaments/${id}/registrations`) },
+    decideRegistration(tournamentId, teamId, status, rejection_reason) {
+      return request<Registration>(`/registrations/${tournamentId}/${teamId}`, 'PATCH', { status, rejection_reason })
     },
     removeTeam(id, teamId) {
       return request(`/tournaments/${id}/teams/${teamId}`, 'DELETE')
@@ -159,6 +175,28 @@ export const httpApi: Api = {
     async saveResult(id, placar) {
       return completarPartida(await request<Match>(`/matches/${id}/result`, 'POST', placar))
     },
+  },
+
+  athlete: {
+    me() { return request<User>('/users/me') },
+    updateProfile(data) { return request<User>('/users/me', 'PATCH', data) },
+    searchPlayers(q) { return request<Pick<User, 'id' | 'nome' | 'nickname' | 'avatar_url'>[]>(`/users/search?q=${encodeURIComponent(q)}`) },
+    async myTeams() { return (await request<Team[]>('/me/teams')).map(completarEquipe) },
+    async teamMembers(id) { return { ...completarEquipe(await request<Team>(`/teams/${id}`)), ...(await request<Team>(`/teams/${id}/members`)) } },
+    async updateTeam(id, data) { return completarEquipe(await request<Team>(`/teams/${id}`, 'PUT', data)) },
+    invite(teamId, userId) { return request<TeamInvite>(`/teams/${teamId}/invites`, 'POST', { invited_user_id: userId }) },
+    teamInvites(teamId) { return request<TeamInvite[]>(`/teams/${teamId}/invites`) },
+    myInvites() { return request<TeamInvite[]>('/me/invites') },
+    respondInvite(id, status) { return request<TeamInvite>(`/invites/${id}`, 'PATCH', { status }) },
+    async setMemberPosition(teamId, userId, position) { return request<Team>(`/teams/${teamId}/members/${userId}`, 'PATCH', { position }) },
+    removeMember(teamId, userId) { return request(`/teams/${teamId}/members/${userId}`, 'DELETE') },
+    async transferCaptain(teamId, userId) { return request<Team>(`/teams/${teamId}/transfer-captain`, 'POST', { user_id: userId }) },
+    registerTeam(tournamentId, teamId) { return request<Registration>(`/tournaments/${tournamentId}/registrations`, 'POST', { team_id: teamId }) },
+    myRegistrations() { return request<Registration[]>('/me/tournaments') },
+    myMatches() { return request<Match[]>('/me/matches') },
+    notifications() { return request<Notification[]>('/me/notifications') },
+    markNotificationRead(id) { return request<Notification>(`/notifications/${id}/read`, 'PATCH', {}) },
+    markAllNotificationsRead() { return request('/me/notifications/read-all', 'POST') },
   },
 
   // só existe no modo demo
